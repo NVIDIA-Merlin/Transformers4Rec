@@ -842,7 +842,9 @@ class LogUniformSampler(torch.nn.Module):
         with torch.no_grad():
             neg_samples = torch.multinomial(
                 self.dist, n_tries, replacement=True  # type: ignore
-            ).unique()[: self.max_n_samples]
+            )
+            if self.unique_sampling:
+                neg_samples = neg_samples.unique()[: self.max_n_samples]
 
             device = labels.device
             neg_samples = neg_samples.to(device)
