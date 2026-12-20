@@ -269,7 +269,9 @@ class NDCGAt(RankingMetric):
 
         # Compute discounted cumulative gains
         gains = self.dcg_at(ks, topk_scores, topk_labels)
-        normalizing_gains = self.dcg_at(ks, topk_labels, topk_labels)
+        # The ideal ranking places every relevant item first, including the ones the
+        # model did not retrieve in its top k, so it is computed from all labels.
+        normalizing_gains = self.dcg_at(ks, labels, labels)
 
         # Prevent divisions by zero
         relevant_pos = (normalizing_gains != 0).nonzero(as_tuple=True)
