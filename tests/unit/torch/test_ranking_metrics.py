@@ -14,11 +14,13 @@
 # limitations under the License.
 #
 
+import math
+
 import pytest
 import torch
 
 import transformers4rec.torch as tr
-from transformers4rec.torch.ranking_metric import MeanReciprocalRankAt, RecallAt
+from transformers4rec.torch.ranking_metric import MeanReciprocalRankAt, NDCGAt, RecallAt
 
 # fixed parameters for tests
 list_metrics = list(tr.ranking_metric.ranking_metrics_registry.keys())
@@ -114,6 +116,27 @@ def test_recall_at_single_metric(cutoff):
         ),
     )
     assert torch.all(torch.lt(torch.abs(torch.add(result, -torch.tensor([0.6667]))), 1e-3))
+
+
+def test_ndcg_at_counts_relevant_items_outside_top_k():
+    # Items 1, 2 and 7 are relevant; only item 7 is ranked inside the top 5 (at rank 5).
+    scores = torch.tensor([[0.1, 0.05, 0.02, 0.6, 0.5, 0.4, 0.3, 0.2, 0.01, 0.0]])
+    labels = torch.tensor([[0, 1, 1, 0, 0, 0, 0, 1, 0, 0]])
+    # The ideal ranking still holds all three relevant items, although two of them
+    # are outside the largest cut-off.
+    result = NDCGAt(top_ks=[3, 5], labels_onehot=False)(scores, labels)
+    ideal_at_3 = 1 + 1 / math.log2(3) + 1 / math.log2(4)
+    at_5 = (1 / math.log2(6)) / ideal_at_3
+    assert torch.allclose(result, torch.tensor([0.0, at_5]), atol=1e-5)
+
+
+def test_ndcg_at_single_target():
+    scores = torch.tensor([[0.1, 0.9, 0.5, 0.3], [0.8, 0.1, 0.2, 0.7]])
+    labels = torch.tensor([2, 3])
+    result = NDCGAt(top_ks=[1, 2], labels_onehot=True)(scores, labels)
+    # target 2 is ranked second for the first user, target 3 second for the other user
+    expected = torch.tensor([0.0, 1 / math.log2(3)])
+    assert torch.allclose(result, expected, atol=1e-5)
 
 
 # TODO: Compare the metrics @K between pytorch and numpy
